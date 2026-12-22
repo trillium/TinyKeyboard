@@ -8,13 +8,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T="$(mktemp -d "${TMPDIR:-/tmp}/tinykeyboard-phone-test.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin"
-export PHONE_LOCK="$T/lock" CALLS="$T/calls" SHIP_PASS_DIR="$T/pass" DERIVED_DATA="$T/dd"
+export PHONE_LOCK="$T/lock" CALLS="$T/calls" REACH_ENV="$T/reach-env" SHIP_PASS_DIR="$T/pass" DERIVED_DATA="$T/dd"
 export PATH="$T/bin:$PATH"
 
 # phone-reach prints STUB_DEVICE, or fails when STUB_REACH_FAIL is set.
 cat >"$T/bin/phone-reach" <<'STUB'
 #!/bin/bash
 echo "phone-reach $*" >>"$CALLS"
+echo "${PHONE_REACH_LOCKED_OK:-unset}" >>"$REACH_ENV"
 [ -z "${STUB_REACH_FAIL:-}" ] || { echo "phone-reach: no-tailnet" >&2; exit 1; }
 echo "STUB-DEVICE-ID"
 STUB
@@ -39,6 +40,9 @@ out="$("$ROOT/scripts/phone-session.sh" bash -c 'echo "id=$DEVICE_ID lock=$(test
 check "session gives the command the device from phone-reach and holds the lock" '[ "$out" = "id=STUB-DEVICE-ID lock=held" ]'
 check "session releases the lock" '[ ! -e "$PHONE_LOCK" ]'
 check "session asks phone-reach to wait 120s" 'grep -qx "phone-reach --wait 120" "$CALLS"'
+: >"$REACH_ENV"
+"$ROOT/scripts/phone-session.sh" true >/dev/null 2>&1
+check "session runs phone-reach with PHONE_REACH_LOCKED_OK=1" '[ "$(sort -u "$REACH_ENV")" = 1 ]'
 
 out="$(make -s -C "$ROOT" phone-session CMD='echo "id=$DEVICE_ID"' 2>&1)"
 check "make phone-session CMD='...' passes \$DEVICE_ID through to the command" '[ "$out" = "id=STUB-DEVICE-ID" ]'
