@@ -20,7 +20,8 @@ trap phone_lock_release EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
-DEVICE_ID="$(phone-reach --wait 120)" || exit 1
+# PHONE_REACH_LOCKED_OK=1: phone-reach's locked exit (DOTF-366) must not stop a hand-started install.
+DEVICE_ID="$(PHONE_REACH_LOCKED_OK=1 phone-reach --wait 120)" || exit 1
 export DEVICE_ID PHONE_SESSION=1
 
 "$@" </dev/null
